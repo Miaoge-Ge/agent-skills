@@ -24,8 +24,9 @@ All bundled skills live under `personal_skill/`; each is a self-contained direct
 
 | Skill | Version | Description |
 |---|---|---|
-| cyg-dlcp-template | 4.0.1 | ticketing template authoring and validation. |
-| cyg-dlcp-ticket-check | 1.3.0 | Independent ticketing and verification on the test station. |
+| cyg-dlcp-order | 1.1.0 | Generate local and sequential primary-equipment orders from actual devices. |
+| cyg-dlcp-template | 4.1.1 | ticketing template authoring and validation. |
+| cyg-dlcp-ticket-check | 1.5.1 | Independent ticketing and verification on the test station. |
 
 ## Third-party skills
 
