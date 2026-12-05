@@ -236,6 +236,25 @@ class TestCatalogSelectionAndRefresh(unittest.TestCase):
             records = scan.catalog_records(self.repo / 'third_party_skill' / name)
             self.assertEqual([{'repo': 'sample/toolbox', 'version': '1.2.3', 'stars': 250}], records)
 
+    def test_snapshot_date_requires_complete_star_refresh(self):
+        from datetime import date
+
+        paths = list((self.repo / 'third_party_skill').iterdir())
+        for path in paths:
+            header = '统计于 ' if path.name == 'README.md' else 'GitHub data as of '
+            path.write_text(header + '2000-01-01\n' + path.read_text(encoding='utf-8'), encoding='utf-8')
+        with mock.patch.object(scan, 'refresh_metadata', return_value={}), \
+             contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(1, scan.main(['--repo', str(self.repo), '--refresh-stars-only', '--apply']))
+        self.assertTrue(all('2000-01-01' in p.read_text(encoding='utf-8') for p in paths))
+        updates = {'sample/toolbox': {'stars': 170, 'version': '1.2.3'}}
+        with mock.patch.object(scan, 'refresh_metadata', return_value=updates), \
+             contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(0, scan.main(['--repo', str(self.repo), '--refresh-stars-only', '--apply']))
+        for path in paths:
+            self.assertIn(date.today().isoformat(), path.read_text(encoding='utf-8'))
+            self.assertEqual(170, scan.catalog_records(path)[0]['stars'])
+
     def test_dry_run_does_not_write_catalogs(self):
         files = list((self.repo / 'third_party_skill').iterdir())
         before = {p: p.read_bytes() for p in files}

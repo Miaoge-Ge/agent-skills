@@ -19,7 +19,7 @@ All bundled skills live under `personal_skill/`; each is a self-contained direct
 | [cpp-code-standard](personal_skill/cpp-code-standard/SKILL.md) | 1.0.4 | C/C++ naming, formatting, comments, types, and modern C++ practices, with a header checker. |
 | [git-workflow-standard](personal_skill/git-workflow-standard/SKILL.md) | 1.0.1 | Git workflow standards: Conventional Commits, branch naming, merging and releases, and history safety, with commit linting, index scanning, and hook installation scripts. |
 | [installer-extract](personal_skill/installer-extract/SKILL.md) | 1.0.3 | Windows installer extraction and deployment, shortcuts, launch verification, and updates. |
-| [scan-skill-repos](personal_skill/scan-skill-repos/SKILL.md) | 1.0.1 | Scan GitHub skill repositories, verify them, and maintain the third-party catalog and stars. |
+| [scan-skill-repos](personal_skill/scan-skill-repos/SKILL.md) | 1.1.0 | Discover and verify GitHub skill repositories and refresh star counts in the bilingual catalog. |
 | [sqlite3-expert](personal_skill/sqlite3-expert/SKILL.md) | 0.1.0 | SQLite SQL, schema and index design, dialect features, transactions, migrations, and application integration, with a read-only inspector and executable example tests. |
 
 ## Third-party skills

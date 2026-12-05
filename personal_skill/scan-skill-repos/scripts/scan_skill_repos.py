@@ -45,6 +45,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
@@ -84,12 +85,17 @@ def load_descriptions() -> dict[str, dict]:
 
 DESCRIPTIONS = load_descriptions()
 
+SKILL_TOPICS = ("agent-skills", "agent-skill", "claude-skills", "claude-code-skills", "codex-skills")
+INSTALL_QUERY = '"npx skills add" in:readme'
 DEFAULT_QUERIES = [
-    "topic:agent-skills",
-    "topic:claude-skills",
+    *(f"topic:{topic}" for topic in SKILL_TOPICS),
     '"agent skills" in:name,description',
+    INSTALL_QUERY,
     '"SKILL.md" in:readme',
 ]
+
+# Both GitHub Search endpoints expose at most 1,000 results (100 per page).
+MAX_SEARCH_PAGES = 10
 
 CATEGORY_KEYWORDS = [
     ("论文与学术", "Academic research", [
@@ -292,10 +298,14 @@ def existing_repos() -> set[str]:
     return repos
 
 
+def public_repo(repo: dict) -> bool:
+    return not repo.get("private") and repo.get("visibility", "public") == "public"
+
+
 def search(query: str, min_stars: int, max_pages: int) -> dict[str, dict]:
     results: dict[str, dict] = {}
-    full_query = f"{query} stars:>={min_stars}"
-    for page in range(1, max_pages + 1):
+    full_query = f"{query} is:public stars:>={min_stars}"
+    for page in range(1, min(max_pages, MAX_SEARCH_PAGES) + 1):
         path = (
             "search/repositories?q="
             + quote(full_query)
@@ -307,7 +317,8 @@ def search(query: str, min_stars: int, max_pages: int) -> dict[str, dict]:
             break
         items = data.get("items", [])
         for item in items:
-            results[item["full_name"].lower()] = item
+            if public_repo(item):
+                results[item["full_name"].lower()] = item
         if len(items) < 100:
             break
     return results
@@ -319,33 +330,39 @@ def is_skill_path(path: str) -> bool:
     return parts[-1] == "SKILL.md" and all(part not in ("", ".", "..") for part in parts)
 
 
-def search_code_repos(max_pages: int, max_repos: int) -> dict[str, dict]:
-    """Find repositories that contain a SKILL.md, whatever the repo is called.
-
-    Repository search only matches names/descriptions/topics, so a skill repo
-    without the word "skill" in its metadata is invisible to it. Code search on
-    the file name closes that gap; metadata (stars, license) is fetched later.
-    """
+def search_code_repos(max_pages: int, max_repos: int, *, skipped: set[str] | None = None,
+                      matched: set[str] | None = None) -> dict[str, dict]:
+    """Collect file evidence. Only new repositories consume metadata lookup slots."""
     repos: dict[str, dict] = {}
-    query = "filename:SKILL.md"
-    for page in range(1, max_pages + 1):
+    skipped = skipped or set()
+    matched = matched or set()
+    if max_repos <= 0:
+        return repos
+    new_count = 0
+    query = "filename:SKILL.md is:public"
+    for page in range(1, min(max_pages, MAX_SEARCH_PAGES) + 1):
         data = try_gh_json("search/code?q=" + quote(query) + f"&per_page=100&page={page}")
         if not data:
             break
         items = data.get("items", [])
         for item in items:
-            if not is_skill_path(item.get("path", "")):
-                continue
+            path = item.get("path", "")
             repo = item.get("repository") or {}
             full_name = repo.get("full_name")
-            if full_name:
-                repos.setdefault(
-                    full_name.lower(),
-                    {"full_name": full_name, "_skill_path": item["path"]},
-                )
-            if len(repos) >= max_repos:
-                break
-        if len(repos) >= max_repos or len(items) < 100:
+            if not full_name or not public_repo(repo) or not is_skill_path(path):
+                continue
+            key = full_name.lower()
+            if key in skipped:
+                continue
+            if key not in repos:
+                if key not in matched:
+                    if new_count >= max_repos:
+                        continue
+                    new_count += 1
+                repos[key] = {"full_name": full_name, "_skill_path": path}
+            elif (path.count("/"), path) < (repos[key]["_skill_path"].count("/"), repos[key]["_skill_path"]):
+                repos[key]["_skill_path"] = path
+        if new_count >= max_repos or len(items) < 100:
             break
     return repos
 
@@ -477,6 +494,27 @@ def shorten(text: str, limit: int = 40) -> str:
     return cut.rstrip(" ,;:-") + "…"
 
 
+def discovery_rank(repo: dict) -> tuple[int, int, str]:
+    """Rank evidence of skill focus first, then stars and a stable name tie-breaker."""
+    queries = repo.get("_queries", set())
+    topics = {topic.lower() for topic in (repo.get("topics") or [])}
+    focused_topic = any(topic in topics or f"topic:{topic}" in queries for topic in SKILL_TOPICS)
+    name_words = re.split(r"[^a-z0-9]+", repo["name"].lower())
+    description = repo.get("description") or ""
+    path = repo.get("_skill_path")
+    score = 5 * focused_topic
+    if "skills" in name_words or "skill" in name_words:
+        score += 5
+    if re.search(r"\b(?:agent|claude(?: code)?|codex)[ -]skills?\b|\bskills? (?:collection|pack)\b",
+                 description, re.I):
+        score += 3
+    if INSTALL_QUERY in queries:
+        score += 2
+    if path:
+        score += 5 if path == "SKILL.md" else 1
+    return -score, -repo.get("stargazers_count", 0), repo["full_name"].lower()
+
+
 def build_candidates(
     min_stars: int,
     limit: int,
@@ -488,39 +526,44 @@ def build_candidates(
     code_pages: int = 10,
     max_code_repos: int = 300,
     verify: bool = True,
+    max_verify: int | None = None,
 ) -> list[dict]:
-    known = existing_repos()
-    skipped = {value.lower() for value in (excludes or [])}
+    if limit <= 0 or (max_verify is not None and max_verify <= 0):
+        return []
+    skipped = existing_repos() | {value.strip().lower() for value in (excludes or [])}
     found: dict[str, dict] = {}
-    for query in (queries or DEFAULT_QUERIES):
-        found.update(search(query, min_stars, max_pages))
+    for query in dict.fromkeys(queries or DEFAULT_QUERIES):
+        for key, repo in search(query, min_stars, max_pages).items():
+            if key not in skipped:
+                record = found.setdefault(key, {**repo, "_queries": set()})
+                record["_queries"].add(query)
 
     if code_search:
-        code_repos = search_code_repos(code_pages, max_code_repos)
-        pending = {
-            key: repo
-            for key, repo in code_repos.items()
-            if key not in known and key not in skipped and key not in found
-        }
-        metadata = graphql_repo_metadata([repo["full_name"] for repo in pending.values()])
-        for key, repo in pending.items():
-            info = metadata.get(key) or try_gh_json(f"repos/{repo['full_name']}")
-            if info:
-                info["_skill_path"] = repo.get("_skill_path")
-                found[key] = info
+        code_repos = search_code_repos(code_pages, max_code_repos, skipped=skipped, matched=set(found))
+        pending = []
+        for key, repo in code_repos.items():
+            if key in found:
+                found[key]["_skill_path"] = repo["_skill_path"]
+            else:
+                pending.append(repo)
         if pending:
-            print(f"  resolved metadata for {len(pending)} code-search repositories", file=sys.stderr)
+            metadata = graphql_repo_metadata([repo["full_name"] for repo in pending])
+            for repo in pending:
+                key = repo["full_name"].lower()
+                info = metadata.get(key) or try_gh_json(f"repos/{repo['full_name']}")
+                if info and public_repo(info):
+                    canonical = info["full_name"].lower()
+                    if canonical not in skipped:
+                        found.setdefault(canonical, dict(info))["_skill_path"] = repo["_skill_path"]
 
-    ranked = sorted(found.values(), key=lambda repo: repo.get("stargazers_count", 0), reverse=True)
+    ranked = sorted(found.values(), key=discovery_rank)
     candidates: list[dict] = []
-    seen: set[str] = set()
+    attempts = 0
     for repo in ranked:
-        if len(candidates) >= limit:
+        if len(candidates) >= limit or (max_verify is not None and attempts >= max_verify):
             break
         full_name = repo["full_name"]
         key = full_name.lower()
-        if key in known or key in seen or key in skipped:
-            continue
         if repo.get("archived") or repo.get("fork"):
             continue
         if repo.get("stargazers_count", 0) < min_stars:
@@ -528,10 +571,10 @@ def build_candidates(
         if not allow_no_license and not repo.get("license"):
             continue
         branch = repo.get("default_branch") or "main"
+        attempts += 1
         has_layout, skill_path = find_skill(repo, verify=verify)
         if not has_layout:
             continue
-        seen.add(key)
         zh, en = infer_category(repo)
         name = display_name(repo)
         version = resolve_version(full_name, branch) or f"{branch}@unknown"
@@ -545,6 +588,7 @@ def build_candidates(
                 "full_name": full_name,
                 "name": name,
                 "url": repo["html_url"],
+                "skill_path": skill_path,
                 "stars": repo["stargazers_count"],
                 "description": description,
                 "zh_desc": zh_desc,
@@ -640,10 +684,11 @@ def refresh_metadata(records: list[dict], stars_only: bool = False) -> dict[str,
         if not info:
             try:
                 info = try_gh_json(f"repos/{repo}")
-            except RuntimeError as error:
+            except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
                 print(f"warning: {repo}: keeping stars {record['stars']}: {error}", file=sys.stderr)
                 continue
         if not info:
+            print(f"warning: {repo}: no metadata; keeping stars {record['stars']}", file=sys.stderr)
             continue
         branch = info.get("default_branch") or "main"
         version = record["version"]
@@ -663,9 +708,15 @@ def refresh_metadata(records: list[dict], stars_only: bool = False) -> dict[str,
     return updates
 
 
-def apply_refresh(path: Path, updates: dict[str, dict]) -> int:
+def apply_refresh(path: Path, updates: dict[str, dict], snapshot: str | None = None) -> int:
     """Rewrite version/star cells for existing rows and re-sort each section."""
     lines = path.read_text(encoding="utf-8").splitlines()
+    if snapshot:
+        for index, line in enumerate(lines):
+            if line.startswith("## "):
+                break
+            lines[index] = re.sub(r"(统计于 |GitHub data as of )\d{4}-\d{2}-\d{2}",
+                                  lambda m: m[1] + snapshot, line)
     changed = 0
     i = 0
     while i < len(lines):
@@ -729,7 +780,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", type=Path, help="Target catalog repository (default: search from working directory)")
     parser.add_argument("--min-stars", type=int, default=2000)
-    parser.add_argument("--limit", type=int, default=50, help="max candidates to verify")
+    parser.add_argument("--limit", type=int, default=50, help="max accepted candidates")
+    parser.add_argument("--max-verify", type=int, help="max eligible repositories to check for a skill")
     parser.add_argument("--max-pages", type=int, default=3, help="search pages per query (100 repos/page)")
     parser.add_argument("--query", action="append", default=[], help="search query (repeatable; replaces the defaults)")
     parser.add_argument("--exclude", action="append", default=[], help="owner/repo to skip (repeatable)")
@@ -750,15 +802,22 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.refresh or args.refresh_stars_only:
         records = catalog_records(zh_doc)
+        repos = {row["repo"].lower() for row in records}
+        if repos != {row["repo"].lower() for row in catalog_records(en_doc)}:
+            raise ValueError("Chinese and English catalogs list different repositories")
         updates = refresh_metadata(records, stars_only=args.refresh_stars_only)
+        missing = repos - updates.keys()
+        if missing:
+            print("warning: missing star data for " + ", ".join(sorted(missing)), file=sys.stderr)
+        snapshot = date.today().isoformat() if repos and not missing else None
         print(f"refreshed metadata for {len(updates)} repositories", file=sys.stderr)
         if args.apply:
-            zh_count = apply_refresh(zh_doc, updates)
-            en_count = apply_refresh(en_doc, updates)
+            zh_count = apply_refresh(zh_doc, updates, snapshot)
+            en_count = apply_refresh(en_doc, updates, snapshot)
             print(f"updated {zh_count} Chinese rows and {en_count} English rows", file=sys.stderr)
         else:
             print("dry run: pass --apply to write the refreshed rows", file=sys.stderr)
-        return 1 if any("version_error" in item for item in updates.values()) else 0
+        return 1 if missing or any("version_error" in item for item in updates.values()) else 0
 
     candidates = build_candidates(
         args.min_stars,
@@ -771,6 +830,7 @@ def main(argv: list[str] | None = None) -> int:
         code_pages=args.code_pages,
         max_code_repos=args.max_code_repos,
         verify=args.verify,
+        max_verify=args.max_verify,
     )
     report = render_report(candidates, args.min_stars)
     print(json.dumps(candidates, ensure_ascii=False, indent=2) if args.json else report)
