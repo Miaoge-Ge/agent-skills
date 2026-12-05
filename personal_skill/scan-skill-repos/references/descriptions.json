@@ -586,5 +586,89 @@
   "zubair-trabzada/geo-seo-claude": {
     "en": "GEO-first SEO skill",
     "zh": "GEO SEO 优化技能"
+  },
+  "Jakeschincariol/replica-skill": {
+    "en": "Rebuild and regression-test app features",
+    "zh": "应用功能复现与回归测试"
+  },
+  "Jakeschincariol/day-trader-skill": {
+    "en": "Day-trading chart scans and market replay",
+    "zh": "日内交易图表筛选与行情回放"
+  },
+  "anbeime/skill": {
+    "en": "Document, content and automation skills",
+    "zh": "文档、创作与自动化技能集"
+  },
+  "op7418/guizang-social-card-skill": {
+    "en": "Xiaohongshu cards and WeChat covers",
+    "zh": "小红书图文卡片与公众号封面"
+  },
+  "internet-court/internet-court-skill": {
+    "en": "Mandates, escrow and disputes for AI agents",
+    "zh": "智能体交易授权、托管与争议处理"
+  },
+  "sergebulaev/linkedin-skills": {
+    "en": "Draft and schedule LinkedIn content",
+    "zh": "LinkedIn 帖文、评论起草与发布规划"
+  },
+  "antfu/skills": {
+    "en": "Developer skills curated by Anthony Fu",
+    "zh": "Anthony Fu 整理的开发技能集"
+  },
+  "Appllama/appllama-skills": {
+    "en": "Build mobile screens from app design patterns",
+    "zh": "按移动应用设计模式生成界面"
+  },
+  "Jakeschincariol/founder-skill": {
+    "en": "Test market and financial assumptions for startups",
+    "zh": "创业项目的市场与财务假设检验"
+  },
+  "brycewang-stanford/Auto-Empirical-Research-Skills": {
+    "en": "Empirical research skills for social sciences",
+    "zh": "社会科学实证研究技能集"
+  },
+  "zenstory-ai/drama-skills": {
+    "en": "Script, storyboard and edit short dramas",
+    "zh": "短剧与漫剧的剧本、分镜和剪辑"
+  },
+  "kajisho5/ffmpeg-skill": {
+    "en": "Local FFmpeg editing, captions and export",
+    "zh": "用 FFmpeg 在本地剪辑、加字幕与导出"
+  },
+  "gamedev-skills/awesome-gamedev-agent-skills": {
+    "en": "Game development skills for multiple engines",
+    "zh": "面向多种游戏引擎的开发技能集"
+  },
+  "Ryze-AI-Adgent/open-seo-mcp-claude-skills": {
+    "en": "SEO keyword research, rank tracking and audits",
+    "zh": "SEO 关键词研究、排名跟踪与站点审计"
+  },
+  "kaankiziltug/logo-design-skill": {
+    "en": "Logo design, SVG construction and testing",
+    "zh": "标志设计流程、SVG 绘制与测试"
+  },
+  "deanpeters/Product-Manager-Skills": {
+    "en": "Product management methods and decision workflows",
+    "zh": "产品管理方法与决策工作流"
+  },
+  "alchaincyf/darwin-skill": {
+    "en": "Evaluate, iteratively test and roll back skill changes",
+    "zh": "技能评估、迭代测试与回滚"
+  },
+  "wuyoscar/GPT-Image2-Skill": {
+    "en": "Prompt library for GPT image generation and editing",
+    "zh": "GPT 图像生成与编辑提示词库"
+  },
+  "arjun988/blender-skills": {
+    "en": "Blender 3D modeling, scene production and engine export",
+    "zh": "Blender 三维建模、场景制作与引擎导出"
+  },
+  "google-labs-code/stitch-skills": {
+    "en": "UI design and frontend implementation with Google Stitch",
+    "zh": "Google Stitch 界面设计与前端实现"
+  },
+  "kaomei/stickman-video-director": {
+    "en": "Turn scripts into narrated, captioned stick-figure animations",
+    "zh": "把脚本制作成带配音和字幕的火柴人动画"
   }
 }
