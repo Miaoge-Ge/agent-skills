@@ -670,5 +670,9 @@
   "kaomei/stickman-video-director": {
     "en": "Turn scripts into narrated, captioned stick-figure animations",
     "zh": "把脚本制作成带配音和字幕的火柴人动画"
+  },
+  "dmtrKovalenko/fframes": {
+    "en": "Create and render videos in Rust with fframes",
+    "zh": "用 Rust 编写动画并渲染视频"
   }
 }

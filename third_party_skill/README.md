@@ -107,6 +107,7 @@ Star 数取自 GitHub，统计于 2026-12-06，每个分类按 Star 数降序排
 | [OpenCreator](https://github.com/krillinai/OpenCreator) | 视频翻译与创作工作台 | 3.3.2 | 14,805 |
 | [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) | 用 FFmpeg 在本地剪辑、加字幕与导出 | 4.30.0 | 14,466 |
 | [stickman-video-director](https://github.com/kaomei/stickman-video-director) | 把脚本制作成带配音和字幕的火柴人动画 | v2026.12.03 | 10,038 |
+| [fframes-video](https://github.com/dmtrKovalenko/fframes) | 用 Rust 编写动画并渲染视频 | 1.4.2 | 5,939 |
 | [drama-skills](https://github.com/zenstory-ai/drama-skills) | 短剧与漫剧的剧本、分镜和剪辑 | 0.13.0 | 5,418 |
 
 ## 代码质量与效率

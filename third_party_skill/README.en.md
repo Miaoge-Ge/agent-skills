@@ -107,6 +107,7 @@ Star counts are GitHub data as of 2026-12-06; entries are sorted by stars in des
 | [OpenCreator](https://github.com/krillinai/OpenCreator) | Video translation and creation workspace | 3.3.2 | 14,805 |
 | [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) | Local FFmpeg editing, captions and export | 4.30.0 | 14,466 |
 | [stickman-video-director](https://github.com/kaomei/stickman-video-director) | Turn scripts into narrated, captioned stick-figure animations | v2026.12.03 | 10,038 |
+| [fframes-video](https://github.com/dmtrKovalenko/fframes) | Create and render videos in Rust with fframes | 1.4.2 | 5,939 |
 | [drama-skills](https://github.com/zenstory-ai/drama-skills) | Script, storyboard and edit short dramas | 0.13.0 | 5,418 |
 
 ## Code quality and efficiency
